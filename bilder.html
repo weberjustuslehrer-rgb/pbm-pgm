@@ -1,0 +1,753 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>PBM/PGM Editor (P1/P2)</title>
+  <style>
+    :root{
+      --bg1:#f6f7ff;
+      --bg2:#fff7fb;
+      --card:#ffffffcc;
+      --text:#1f2430;
+      --muted:#5b6578;
+      --accent:#7aa7ff;
+      --accent2:#7fe7c4;
+      --danger:#ff7b8a;
+      --border:#e5e8f2;
+      --shadow: 0 10px 28px rgba(31,36,48,.10);
+      --radius: 18px;
+    }
+    *{ box-sizing:border-box; }
+    body{
+      margin:0;
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+      color: var(--text);
+      background:
+        radial-gradient(1200px 700px at 15% 10%, rgba(122,167,255,.28), transparent 55%),
+        radial-gradient(900px 600px at 85% 15%, rgba(127,231,196,.28), transparent 55%),
+        radial-gradient(900px 700px at 45% 95%, rgba(255,123,138,.16), transparent 60%),
+        linear-gradient(180deg, var(--bg1), var(--bg2));
+    }
+    header{
+      max-width:1200px;
+      margin:26px auto 10px;
+      padding:0 18px;
+      display:flex;
+      gap:14px;
+      align-items:flex-end;
+      justify-content:space-between;
+    }
+    header h1{ font-size: 20px; margin:0; letter-spacing:.2px; }
+    header p{ margin:6px 0 0; color: var(--muted); font-size: 13px; line-height:1.35; }
+    .wrap{
+      max-width:1200px;
+      margin: 0 auto 32px;
+      padding: 0 18px;
+      display:grid;
+      grid-template-columns: 420px 1fr;
+      gap:16px;
+    }
+    @media (max-width: 980px){ .wrap{ grid-template-columns:1fr; } }
+    .card{
+      background: var(--card);
+      border:1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      overflow:hidden;
+      backdrop-filter: blur(8px);
+    }
+    .card .hd{
+      padding:14px 14px 10px;
+      border-bottom:1px solid var(--border);
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:10px;
+      background: linear-gradient(180deg, rgba(122,167,255,.10), rgba(127,231,196,.06));
+    }
+    .hd strong{ font-size: 13px; letter-spacing:.2px; }
+    .body{ padding: 14px; }
+
+    label{ font-size: 12px; color: var(--muted); display:block; margin-bottom:6px; }
+    .row{ display:grid; grid-template-columns: 1fr 1fr; gap:10px; }
+    .row3{ display:grid; grid-template-columns: 1fr 1fr 1fr; gap:10px; }
+
+    input, select, button, textarea{
+      width:100%;
+      font: inherit;
+      color: var(--text);
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 10px;
+      outline:none;
+    }
+    input:focus, select:focus, textarea:focus{
+      border-color: rgba(122,167,255,.85);
+      box-shadow: 0 0 0 3px rgba(122,167,255,.18);
+    }
+    textarea{
+      min-height: 220px;
+      resize: vertical;
+      line-height: 1.25;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+      font-size: 12px;
+      background: #fbfcff;
+    }
+
+    .btns{ display:flex; flex-wrap:wrap; gap:10px; margin-top:10px; }
+    button{ cursor:pointer; transition: transform .06s ease; }
+    button:active{ transform: translateY(1px); }
+
+    .primary{
+      border-color: rgba(122,167,255,.70);
+      background: linear-gradient(180deg, rgba(122,167,255,.30), rgba(122,167,255,.12));
+    }
+    .green{
+      border-color: rgba(127,231,196,.70);
+      background: linear-gradient(180deg, rgba(127,231,196,.30), rgba(127,231,196,.12));
+    }
+    .danger{
+      border-color: rgba(255,123,138,.70);
+      background: linear-gradient(180deg, rgba(255,123,138,.22), rgba(255,123,138,.10));
+    }
+    .ghost{ background: #fff; }
+
+    .hint{ color: var(--muted); font-size: 12px; line-height: 1.35; margin-top:10px; }
+
+    .canvasWrap{
+      display:flex;
+      gap:12px;
+      align-items:flex-start;
+      flex-wrap:wrap;
+    }
+    .panel{ flex: 1 1 420px; min-width: 320px; }
+    .panelSmall{ flex: 0 1 300px; min-width: 260px; }
+
+    .gridHost{
+      background: #fbfcff;
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 10px;
+      overflow:auto;
+      max-height: 520px;
+    }
+    .pixelGrid{
+      display:grid;
+      gap: 1px;
+      background: #e9ecf6;
+      width: max-content;
+      user-select:none;
+    }
+    .cell{
+      width: 18px;
+      height: 18px;
+      background: #fff;
+      border-radius: 3px;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      font-size: 11px;
+      color: rgba(31,36,48,.55);
+      cursor: pointer;
+      border: 1px solid rgba(0,0,0,.03);
+    }
+    .cell.on{
+      background: rgba(122,167,255,.75);
+      color:#0b1a3b;
+      font-weight: 700;
+    }
+
+    .toolbar{ display:flex; gap:10px; flex-wrap:wrap; }
+    .toolbar .box{
+      flex:1;
+      background:#fff;
+      border:1px solid var(--border);
+      border-radius: 14px;
+      padding:10px;
+      min-width: 160px;
+    }
+    .mini{ font-size:12px; color: var(--muted); margin-top:6px; line-height:1.35; }
+
+    .imgBox{
+      background: #fbfcff;
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 10px;
+      overflow:hidden;              /* wichtig: Bild soll nicht rauswachsen */
+      width: 100%;
+      height: 260px;                /* feste Vorschau-Höhe */
+      display:flex;
+      align-items:center;
+      justify-content:center;
+    }
+    canvas{
+      display:block;
+      image-rendering: pixelated;
+      border-radius: 12px;
+      border: 1px solid rgba(0,0,0,.05);
+    }
+
+    .badge{
+      display:inline-flex;
+      align-items:center;
+      gap:8px;
+      padding:6px 10px;
+      border-radius: 999px;
+      border:1px solid var(--border);
+      background: #fff;
+      color: var(--muted);
+      font-size: 12px;
+      white-space: nowrap;
+    }
+    .fileInput{ display:none; }
+  </style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>PBM/PGM Editor – P1/P2</h1>
+    <p>Raster anklicken um Werte zu setzen. Download als PBM/PGM oder Export als PNG sind möglich.</p>
+  </div>
+  <div class="badge" id="statusBadge">Bereit</div>
+</header>
+
+<div class="wrap">
+  <!-- Left -->
+  <section class="card">
+    <div class="hd">
+      <strong>Einstellungen</strong>
+      <span class="badge" id="modeBadge">Modus: PBM</span>
+    </div>
+    <div class="body">
+      <div class="row">
+        <div>
+          <label>Format</label>
+          <select id="mode">
+            <option value="PBM">PBM (P1) – Schwarz/Weiß</option>
+            <option value="PGM">PGM (P2) – Graustufen</option>
+          </select>
+        </div>
+        <div>
+          <label>Zoom (Wunsch)</label>
+          <input id="zoom" type="range" min="1" max="24" value="10" />
+          <div class="mini">Zoomfaktor: <b id="zoomEff">10×</b> </div>
+        </div>
+      </div>
+
+      <div style="height:10px"></div>
+
+      <div class="row3">
+        <div>
+          <label>Spalten (Breite)</label>
+          <input id="w" type="number" min="1" max="200" value="16" />
+        </div>
+        <div>
+          <label>Zeilen (Höhe)</label>
+          <input id="h" type="number" min="1" max="200" value="16" />
+        </div>
+        <div id="maxWrap">
+          <label>PGM Maxwert</label>
+          <input id="maxVal" type="number" min="1" max="255" value="15" />
+        </div>
+      </div>
+
+      <!-- WICHTIG: zwei Buttons statt Misch-Logik -->
+      <div class="btns">
+        <button class="primary" id="applyInputs">Raster neu (aus Eingaben)</button>
+		<p>Vorsicht: Bild wird dabei gelöscht!</p>
+        <button class="ghost" id="applyText">Aus Text übernehmen</button>
+        <button class="ghost" id="clear">Leeren</button>
+        <button class="ghost" id="invert">Invertieren</button>
+      </div>
+
+      <div class="hint">
+        PBM: Klick toggelt zwischen 0 und 1<br> PGM: Klick setzt den gewählten Pinselwert.
+      </div>
+
+      <div style="height:12px"></div>
+
+      <div class="btns">
+        <button class="ghost" id="importBtn">PBM/PGM importieren</button>
+        <input class="fileInput" id="filePick" type="file" accept=".pbm,.pgm,.txt" />
+      </div>
+
+      <div style="height:14px"></div>
+
+      <div class="hd" style="margin:0 -14px 10px; border-top:1px solid var(--border);">
+        <strong>Datei-Inhalt (P1/P2)</strong>
+        <span class="badge" id="fileInfo">—</span>
+      </div>
+
+      <textarea id="fileText" spellcheck="false"></textarea>
+
+      <div class="btns">
+        <button class="green" id="download">PBM/PGM herunterladen</button>
+        <button class="primary" id="exportPng">Als PNG exportieren</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Right -->
+  <section class="card">
+    <div class="hd">
+      <strong>Editor & Vorschau</strong>
+      <span class="badge" id="dimsBadge">16×16</span>
+    </div>
+    <div class="body">
+      <div class="toolbar">
+        <div class="box" id="pgmBrushWrap">
+          <label>PGM-Pinselwert</label>
+          <input id="brushVal" type="number" min="0" max="15" value="15" />
+          <div class="mini">Wert 0…Maxwert</div>
+        </div>
+        <div class="box">
+          <label>Rasterzellen-Größe</label>
+          <input id="cellSize" type="range" min="10" max="28" value="18" />
+          <div class="mini">Nur die Darstellung des Rasters.</div>
+        </div>
+        <div class="box">
+          <label>Hinweis:</label>
+          <div class="mini">PBM: Klick toggelt zwischen 0 und 1<br> PGM: Klick setzt den gewählten Pinselwert.</div>
+        </div>
+      </div>
+
+      <div style="height:12px"></div>
+
+      <div class="canvasWrap">
+        <div class="panel">
+          <div class="gridHost">
+            <div id="grid" class="pixelGrid"></div>
+          </div>
+        </div>
+        <div class="panelSmall">
+          <div class="imgBox" id="previewBox">
+            <canvas id="preview" width="16" height="16"></canvas>
+          </div>
+          <div class="mini" style="margin-top:8px;">
+            Vorschau des Bildes
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<script>
+(() => {
+  const el = (id) => document.getElementById(id);
+
+  const mode = el("mode");
+  const wInp = el("w");
+  const hInp = el("h");
+  const maxWrap = el("maxWrap");
+  const maxValInp = el("maxVal");
+  const brushValInp = el("brushVal");
+  const pgmBrushWrap = el("pgmBrushWrap");
+
+  const applyInputsBtn = el("applyInputs");
+  const applyTextBtn   = el("applyText");
+  const clearBtn = el("clear");
+  const invertBtn = el("invert");
+
+  const gridEl = el("grid");
+  const canvas = el("preview");
+  const ctx = canvas.getContext("2d", { alpha: false });
+
+  const previewBox = el("previewBox");
+  const zoom = el("zoom");
+  const zoomEff = el("zoomEff");
+  const cellSize = el("cellSize");
+
+  const fileText = el("fileText");
+  const downloadBtn = el("download");
+  const exportPngBtn = el("exportPng");
+
+  const statusBadge = el("statusBadge");
+  const modeBadge = el("modeBadge");
+  const dimsBadge = el("dimsBadge");
+  const fileInfo = el("fileInfo");
+
+  const importBtn = el("importBtn");
+  const filePick = el("filePick");
+
+  let state = {
+    mode: "PBM",
+    w: 16,
+    h: 16,
+    maxVal: 15,
+    data: new Uint16Array(16 * 16),
+  };
+
+  const clamp = (n,a,b) => Math.max(a, Math.min(b, n));
+
+  function setStatus(msg){
+    statusBadge.textContent = msg;
+    clearTimeout(setStatus._t);
+    setStatus._t = setTimeout(() => statusBadge.textContent = "Bereit", 1200);
+  }
+
+  function updateUIVisibility(){
+    const isPGM = state.mode === "PGM";
+    maxWrap.style.display = isPGM ? "" : "none";
+    pgmBrushWrap.style.display = isPGM ? "" : "none";
+    modeBadge.textContent = `Modus: ${isPGM ? "PGM" : "PBM"}`;
+    brushValInp.max = String(state.maxVal);
+    brushValInp.value = String(clamp(Number(brushValInp.value || 0), 0, state.maxVal));
+  }
+
+  function resetData(newW, newH){
+    state.w = newW;
+    state.h = newH;
+    state.data = new Uint16Array(newW * newH);
+  }
+
+  function buildGrid(){
+    gridEl.innerHTML = "";
+    gridEl.style.gridTemplateColumns = `repeat(${state.w}, 1fr)`;
+    const size = Number(cellSize.value);
+
+    for(let i=0;i<state.data.length;i++){
+      const d = document.createElement("div");
+      d.className = "cell";
+      d.style.width = size + "px";
+      d.style.height = size + "px";
+      d.dataset.idx = String(i);
+
+      const span = document.createElement("span");
+      d.appendChild(span);
+
+      d.addEventListener("click", () => clickPaint(i));
+      gridEl.appendChild(d);
+    }
+    refreshGridCells();
+  }
+
+  function refreshGridCells(){
+    const isPGM = state.mode === "PGM";
+    const children = gridEl.children;
+
+    for(let i=0;i<children.length;i++){
+      const cell = children[i];
+      const v = state.data[i];
+
+      cell.style.background = "";
+      cell.style.color = "";
+      cell.style.fontWeight = "";
+
+      if(!isPGM){
+        cell.classList.toggle("on", v === 1);
+        cell.firstChild.textContent = v ? "1" : "0";
+      } else {
+        cell.classList.remove("on");
+        cell.firstChild.textContent = String(v);
+
+        const t = state.maxVal ? (v / state.maxVal) : 0;
+        const a = 0.08 + 0.82 * t;
+        cell.style.background = `rgba(255,255,255,${a.toFixed(3)})`;
+        cell.style.color = (t > 0.60) ? "#1f2430" : "rgba(31,36,48,.65)";
+        cell.style.fontWeight = (t > 0.72) ? "700" : "500";
+      }
+    }
+    dimsBadge.textContent = `${state.w}×${state.h}`;
+  }
+
+  function clickPaint(index){
+    if(state.mode === "PBM"){
+      state.data[index] = state.data[index] ? 0 : 1;
+    } else {
+      const b = clamp(Number(brushValInp.value || 0), 0, state.maxVal);
+      state.data[index] = b;
+    }
+    refreshGridCells();
+    renderCanvas();
+    updateFileText();
+  }
+
+  function computeEffectiveZoom(){
+    // Wunsch-Zoom
+    const desired = Number(zoom.value);
+
+    // verfügbare Box-Innenmaße (etwas Luft abziehen)
+    const pad = 16;
+    const bw = Math.max(40, previewBox.clientWidth - pad);
+    const bh = Math.max(40, previewBox.clientHeight - pad);
+
+    // maximaler Zoom, der noch reinpasst
+    const maxFit = Math.max(1, Math.floor(Math.min(bw / state.w, bh / state.h)));
+
+    // Effektiv: min(desired, maxFit)
+    const eff = Math.max(1, Math.min(desired, maxFit));
+    zoomEff.textContent = eff + "×";
+    return eff;
+  }
+
+  function renderCanvas(){
+    canvas.width = state.w;
+    canvas.height = state.h;
+
+    const isPGM = state.mode === "PGM";
+    const img = ctx.createImageData(state.w, state.h);
+
+    for(let i=0;i<state.data.length;i++){
+      const v = state.data[i];
+      let g;
+      if(!isPGM){
+        g = (v === 1) ? 0 : 255;
+      } else {
+        g = state.maxVal ? Math.round((v / state.maxVal) * 255) : 0;
+      }
+      const p = i*4;
+      img.data[p+0] = g;
+      img.data[p+1] = g;
+      img.data[p+2] = g;
+      img.data[p+3] = 255;
+    }
+    ctx.putImageData(img, 0, 0);
+
+    const z = computeEffectiveZoom();
+    canvas.style.width  = (state.w * z) + "px";
+    canvas.style.height = (state.h * z) + "px";
+  }
+
+  function toPBMText(){
+    let out = [];
+    out.push("P1");
+    out.push("# erzeugt mit PBM/PGM Editor");
+    out.push(`${state.w} ${state.h}`);
+    for(let y=0;y<state.h;y++){
+      let row = [];
+      for(let x=0;x<state.w;x++){
+        row.push(String(state.data[y*state.w + x] ? 1 : 0));
+      }
+      out.push(row.join(" "));
+    }
+    return out.join("\n");
+  }
+
+  function toPGMText(){
+    let out = [];
+    out.push("P2");
+    out.push("# erzeugt mit PBM/PGM Editor");
+    out.push(`${state.w} ${state.h}`);
+    out.push(String(state.maxVal));
+    for(let y=0;y<state.h;y++){
+      let row = [];
+      for(let x=0;x<state.w;x++){
+        row.push(String(state.data[y*state.w + x]));
+      }
+      out.push(row.join(" "));
+    }
+    return out.join("\n");
+  }
+
+  function updateFileText(){
+    fileText.value = (state.mode === "PBM") ? toPBMText() : toPGMText();
+    fileInfo.textContent = state.mode === "PBM" ? "P1 (ASCII)" : "P2 (ASCII)";
+  }
+
+  function parseFromText(raw){
+    const lines = (raw || "").split(/\r?\n/);
+    let tokens = [];
+    for(const line of lines){
+      const trimmed = line.replace(/#.*/, "").trim();
+      if(trimmed.length) tokens.push(...trimmed.split(/\s+/));
+    }
+    if(tokens.length < 3) throw new Error("Zu wenig Daten im Text.");
+
+    const magic = tokens[0];
+    const isPBM = magic === "P1";
+    const isPGM = magic === "P2";
+    if(!isPBM && !isPGM) throw new Error("Nur P1 (PBM) oder P2 (PGM) wird unterstützt.");
+
+    let ptr = 1;
+    const W = Number(tokens[ptr++]);
+    const H = Number(tokens[ptr++]);
+    if(!Number.isFinite(W) || !Number.isFinite(H) || W <= 0 || H <= 0) throw new Error("Breite/Höhe ungültig.");
+
+    const maxV = isPGM ? Number(tokens[ptr++]) : 1;
+    if(isPGM && (!Number.isFinite(maxV) || maxV <= 0 || maxV > 255)) throw new Error("PGM Maxwert ungültig (1..255).");
+
+    const count = W * H;
+    const arr = new Uint16Array(count);
+    for(let i=0;i<count;i++){
+      const t = tokens[ptr++];
+      if(t == null) throw new Error("Nicht genug Pixelwerte im Text.");
+      const n = Number(t);
+      if(!Number.isFinite(n)) throw new Error("Pixelwert ungültig.");
+      if(isPBM) arr[i] = (n === 1) ? 1 : 0;
+      else arr[i] = clamp(Math.round(n), 0, maxV);
+    }
+
+    state.mode = isPBM ? "PBM" : "PGM";
+    state.maxVal = isPGM ? maxV : 1;
+    resetData(W, H);
+    state.data.set(arr);
+
+    // Inputs synchronisieren
+    mode.value = state.mode;
+    wInp.value = String(W);
+    hInp.value = String(H);
+    maxValInp.value = String(state.maxVal);
+
+    updateUIVisibility();
+    buildGrid();
+    renderCanvas();
+    updateFileText();
+  }
+
+  function downloadText(filename, text){
+    const blob = new Blob([text], { type: "text/plain;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  }
+
+  function exportPNG(){
+    const a = document.createElement("a");
+    a.download = "bild.png";
+    a.href = canvas.toDataURL("image/png");
+    a.click();
+  }
+
+  // --- Buttons ---
+  applyInputsBtn.addEventListener("click", () => {
+    const W = clamp(Number(wInp.value || 1), 1, 200);
+    const H = clamp(Number(hInp.value || 1), 1, 200);
+
+    state.mode = mode.value;
+    if(state.mode === "PGM"){
+      state.maxVal = clamp(Number(maxValInp.value || 15), 1, 255);
+    } else {
+      state.maxVal = 1;
+    }
+
+    wInp.value = String(W);
+    hInp.value = String(H);
+    maxValInp.value = String(state.maxVal);
+
+    resetData(W, H);
+    updateUIVisibility();
+    buildGrid();
+    renderCanvas();
+    updateFileText();
+    setStatus("Raster neu erstellt");
+  });
+
+  applyTextBtn.addEventListener("click", () => {
+    const t = (fileText.value || "").trim();
+    try{
+      parseFromText(t);
+      setStatus("Text übernommen");
+    } catch(e){
+      setStatus("Text-Fehler");
+      alert("Konnte Text nicht lesen:\n" + e.message);
+    }
+  });
+
+  clearBtn.addEventListener("click", () => {
+    state.data.fill(0);
+    refreshGridCells();
+    renderCanvas();
+    updateFileText();
+    setStatus("Geleert");
+  });
+
+  invertBtn.addEventListener("click", () => {
+    if(state.mode === "PBM"){
+      for(let i=0;i<state.data.length;i++) state.data[i] = state.data[i] ? 0 : 1;
+    } else {
+      for(let i=0;i<state.data.length;i++) state.data[i] = state.maxVal - state.data[i];
+    }
+    refreshGridCells();
+    renderCanvas();
+    updateFileText();
+    setStatus("Invertiert");
+  });
+
+  mode.addEventListener("change", () => {
+    state.mode = mode.value;
+    if(state.mode === "PGM"){
+      state.maxVal = clamp(Number(maxValInp.value || 15), 1, 255);
+      for(let i=0;i<state.data.length;i++) state.data[i] = clamp(state.data[i], 0, state.maxVal);
+    } else {
+      state.maxVal = 1;
+      for(let i=0;i<state.data.length;i++) state.data[i] = state.data[i] ? 1 : 0;
+    }
+    updateUIVisibility();
+    buildGrid();
+    renderCanvas();
+    updateFileText();
+    setStatus("Modus geändert");
+  });
+
+  maxValInp.addEventListener("change", () => {
+    state.maxVal = clamp(Number(maxValInp.value || 15), 1, 255);
+    maxValInp.value = String(state.maxVal);
+    brushValInp.max = String(state.maxVal);
+    brushValInp.value = String(clamp(Number(brushValInp.value || 0), 0, state.maxVal));
+    if(state.mode === "PGM"){
+      for(let i=0;i<state.data.length;i++) state.data[i] = clamp(state.data[i], 0, state.maxVal);
+      refreshGridCells();
+      renderCanvas();
+      updateFileText();
+      setStatus("Maxwert angepasst");
+    }
+  });
+
+  zoom.addEventListener("input", () => renderCanvas());
+
+  // Falls das Fenster/Panel breiter/kleiner wird: Zoom neu berechnen
+  window.addEventListener("resize", () => renderCanvas());
+
+  cellSize.addEventListener("input", () => {
+    const size = Number(cellSize.value);
+    const cells = gridEl.querySelectorAll(".cell");
+    cells.forEach(c => { c.style.width = size+"px"; c.style.height = size+"px"; });
+  });
+
+  downloadBtn.addEventListener("click", () => {
+    const txt = (state.mode === "PBM") ? toPBMText() : toPGMText();
+    const ext = (state.mode === "PBM") ? "pbm" : "pgm";
+    downloadText(`bild.${ext}`, txt);
+    setStatus("Datei gespeichert");
+  });
+
+  exportPngBtn.addEventListener("click", () => {
+    exportPNG();
+    setStatus("PNG exportiert");
+  });
+
+  // Import
+  importBtn.addEventListener("click", () => filePick.click());
+  filePick.addEventListener("change", async () => {
+    const f = filePick.files && filePick.files[0];
+    if(!f) return;
+    try{
+      const text = await f.text();
+      fileText.value = text;
+      parseFromText(text.trim());
+      setStatus("Importiert");
+    } catch(e){
+      setStatus("Import-Fehler");
+      alert("Konnte Datei nicht importieren:\n" + e.message);
+    } finally {
+      filePick.value = "";
+    }
+  });
+
+  // Init
+  updateUIVisibility();
+  buildGrid();
+  renderCanvas();
+  updateFileText();
+})();
+</script>
+</body>
+</html>
